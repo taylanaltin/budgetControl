@@ -1,0 +1,2187 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light">
+<meta name="theme-color" content="#E6EAE6">
+<title>Bütçe Planı</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Sans+Condensed:wght@600;700&display=swap');
+
+/* ---- Design tokens ----------------------------------------------------
+   Shared palette with the household ledger app, deliberately light only. */
+:root {
+  color-scheme: light;
+
+  --paper:    #E6EAE6;
+  --card:     #F3F6F2;
+  --ink:      #15211F;
+  --ink-soft: #4A5A57;
+  --rule:     #C4CFC9;
+  --expense:  #9B3B2A;
+  --income:   #2C6350;
+  --brass:    #8A7233;
+
+  --font-display: 'IBM Plex Sans Condensed', 'Arial Narrow', sans-serif;
+  --font-body:    'IBM Plex Sans', system-ui, sans-serif;
+  --font-mono:    'IBM Plex Mono', ui-monospace, monospace;
+
+  --radius: 3px;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+html {
+  -webkit-text-size-adjust: 100%;
+  background-color: var(--paper);
+}
+
+body {
+  background-color: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-body);
+  font-size: 16px;
+  line-height: 1.45;
+  padding: 0 0 56px;
+}
+
+.wrap { max-width: 560px; margin: 0 auto; padding: 0 16px; }
+
+/* ---- Masthead --------------------------------------------------------- */
+.masthead { padding: 26px 0 16px; border-bottom: 1px solid var(--rule); }
+
+.eyebrow {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--brass);
+}
+
+.month-nav {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 8px; margin-top: 22px; padding-top: 18px;
+  border-top: 1px solid var(--rule);
+}
+
+.month-name {
+  flex: 1; text-align: center;
+  font-family: var(--font-display);
+  font-size: 20px; font-weight: 700; letter-spacing: 0; line-height: 1.1;
+}
+
+.month-btn {
+  display: flex; align-items: center; gap: 4px;
+  background: none; border: 1px solid var(--rule); border-radius: var(--radius);
+  color: var(--ink-soft); cursor: pointer;
+  font-family: var(--font-mono); font-size: 12px; line-height: 1;
+  padding: 9px; white-space: nowrap;
+}
+
+.month-btn:hover { background: var(--card); color: var(--ink); }
+
+.month-btn.is-disabled {
+  opacity: 0.3; cursor: default; pointer-events: none;
+}
+.month-btn-arrow { font-size: 15px; line-height: 1; }
+
+.today-btn {
+  display: block; margin: 10px auto 0;
+  background: none; border: 1px solid var(--brass); border-radius: 999px;
+  color: var(--brass); cursor: pointer;
+  font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.08em;
+  padding: 6px 14px;
+}
+
+/* ---- Headline figure -------------------------------------------------- */
+.hero { padding: 22px 0 4px; }
+
+.hero-label {
+  font-family: var(--font-mono); font-size: 10px; letter-spacing: 0.16em;
+  text-transform: uppercase; color: var(--ink-soft);
+}
+
+.hero-value {
+  font-family: var(--font-mono); font-size: 44px; font-weight: 500;
+  letter-spacing: -0.035em; line-height: 1.1; margin-top: 4px;
+  word-break: break-all;
+}
+
+.hero-value.is-negative { color: var(--expense); }
+
+.hero-meta { font-size: 13px; color: var(--ink-soft); margin-top: 6px; }
+
+/* ---- Collapsible month breakdown -------------------------------------- */
+.month-detail {
+  border: 1px solid var(--rule); border-radius: var(--radius); margin-bottom: 24px;
+}
+
+.month-detail summary {
+  cursor: pointer; padding: 12px 13px; list-style: none;
+  display: flex; align-items: baseline; justify-content: space-between; gap: 10px;
+  font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.08em;
+  text-transform: uppercase; color: var(--ink-soft);
+}
+
+.month-detail summary::-webkit-details-marker { display: none; }
+.month-detail summary::marker { content: ""; }
+.month-detail summary:hover { color: var(--ink); }
+
+.summary-figure {
+  font-size: 14px; letter-spacing: -0.02em; text-transform: none;
+  color: var(--ink); font-weight: 600; white-space: nowrap;
+}
+
+.month-detail[open] summary { border-bottom: 1px solid var(--rule); }
+
+/* ---- Waterfall -------------------------------------------------------- */
+.waterfall {
+  display: flex; align-items: stretch; padding: 14px 13px 12px;
+}
+
+.wf-step { flex: 1; min-width: 0; }
+
+.wf-step + .wf-step {
+  border-left: 1px solid var(--rule);
+  padding-left: 10px; margin-left: 10px;
+}
+
+.wf-label {
+  font-family: var(--font-mono); font-size: 9px; letter-spacing: 0.12em;
+  text-transform: uppercase; color: var(--ink-soft);
+}
+
+.wf-value {
+  font-family: var(--font-mono); font-size: 15px; font-weight: 500;
+  letter-spacing: -0.02em; margin-top: 3px; word-break: break-all;
+}
+
+.wf-value.income  { color: var(--income); }
+.wf-value.expense { color: var(--expense); }
+.wf-value.is-negative { color: var(--expense); }
+
+.wf-step.closing .wf-value { font-size: 17px; font-weight: 600; }
+
+.net-line {
+  font-family: var(--font-mono); font-size: 12px; line-height: 1.5;
+  padding: 0 13px 13px; color: var(--ink-soft);
+}
+
+.net-line strong { font-weight: 600; }
+.net-line .up   { color: var(--income); }
+.net-line .down { color: var(--expense); }
+
+/* ---- Tabs ------------------------------------------------------------- */
+.tabs {
+  display: flex; margin: 18px 0 20px;
+  border: 1px solid var(--ink); border-radius: var(--radius); overflow: hidden;
+}
+
+.tab {
+  flex: 1; background: transparent; border: none;
+  border-right: 1px solid var(--ink); color: var(--ink); cursor: pointer;
+  font-family: var(--font-mono); font-size: 12px; letter-spacing: 0.08em;
+  text-transform: uppercase; padding: 11px 4px;
+}
+
+.tab:last-child { border-right: none; }
+.tab[aria-selected="true"] { background: var(--ink); color: var(--paper); }
+
+/* ---- Sections and rows ------------------------------------------------ */
+.section-title {
+  display: flex; align-items: baseline; justify-content: space-between; gap: 10px;
+  font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.16em;
+  text-transform: uppercase; color: var(--brass);
+  border-bottom: 1px solid var(--rule); padding-bottom: 6px; margin: 26px 0 12px;
+}
+
+.section-title:first-child { margin-top: 0; }
+
+.section-sum {
+  font-family: var(--font-mono); font-size: 13px; letter-spacing: 0;
+  text-transform: none; color: var(--ink); font-weight: 600;
+}
+
+.line-row { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; }
+
+.input {
+  width: 100%; background: var(--card);
+  border: 1px solid var(--rule); border-radius: var(--radius);
+  color: var(--ink); font-family: var(--font-body); font-size: 15px;
+  padding: 10px;
+}
+
+.input.amount {
+  font-family: var(--font-mono); text-align: right; letter-spacing: -0.01em;
+}
+
+.input:focus-visible, .tab:focus-visible, .btn:focus-visible,
+.month-btn:focus-visible, .icon-btn:focus-visible, .today-btn:focus-visible {
+  outline: 2px solid var(--brass); outline-offset: 2px;
+}
+
+.line-name   { flex: 1 1 auto; min-width: 0; }
+.line-amount { flex: 0 0 118px; }
+
+.icon-btn {
+  flex: 0 0 auto; background: none; border: 1px solid var(--rule);
+  border-radius: var(--radius); color: var(--ink-soft); cursor: pointer;
+  font-family: var(--font-mono); font-size: 13px; line-height: 1; padding: 9px 10px;
+}
+
+.icon-btn:hover { border-color: var(--expense); color: var(--expense); }
+
+.single-row { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; }
+.single-row .field-label { flex: 1 1 auto; font-size: 15px; }
+
+.field-label {
+  font-family: var(--font-body); font-size: 13px; color: var(--ink-soft);
+}
+
+.add-btn {
+  background: none; border: 1px dashed var(--rule); border-radius: var(--radius);
+  color: var(--ink-soft); cursor: pointer; width: 100%;
+  font-family: var(--font-mono); font-size: 12px; padding: 9px; margin-top: 2px;
+}
+
+.add-btn:hover { border-color: var(--ink); color: var(--ink); }
+
+.btn {
+  width: 100%; background: var(--ink); border: none; border-radius: var(--radius);
+  color: var(--paper); cursor: pointer;
+  font-family: var(--font-mono); font-size: 13px; letter-spacing: 0.1em;
+  text-transform: uppercase; padding: 14px;
+}
+
+.btn:hover { opacity: 0.85; }
+
+.btn-secondary {
+  background: transparent; border: 1px solid var(--ink); color: var(--ink);
+}
+
+.row { display: flex; gap: 10px; }
+.row > * { flex: 1; min-width: 0; }
+
+.help-text { font-size: 13px; color: var(--ink-soft); margin-bottom: 12px; }
+
+.note { font-size: 13px; color: var(--expense); margin-top: 10px; min-height: 18px; }
+.note.is-ok { color: var(--income); }
+
+/* ---- Future month notice ---------------------------------------------- */
+.future-note {
+  border: 1px dashed var(--brass); border-radius: var(--radius);
+  padding: 14px; margin-bottom: 22px;
+}
+
+.future-note.is-counted { border-style: solid; border-color: var(--income); }
+
+.future-text { font-size: 14px; color: var(--ink-soft); margin-bottom: 11px; }
+
+/* ---- Statistics ------------------------------------------------------- */
+.stat-grid { display: flex; gap: 10px; margin-bottom: 4px; }
+
+.stat-box {
+  flex: 1; min-width: 0;
+  border: 1px solid var(--rule); border-radius: var(--radius); padding: 11px;
+}
+
+.stat-label {
+  font-family: var(--font-mono); font-size: 9px; letter-spacing: 0.1em;
+  text-transform: uppercase; color: var(--ink-soft);
+}
+
+.stat-value {
+  font-family: var(--font-mono); font-size: 15px; font-weight: 500;
+  margin-top: 4px; word-break: break-all;
+}
+
+.stat-value.is-negative { color: var(--expense); }
+
+.chart { margin-top: 4px; }
+.chart-bars { display: flex; align-items: flex-end; gap: 4px; }
+.chart-col { flex: 1; min-width: 0; }
+
+.chart-slot { height: 66px; display: flex; align-items: flex-end; }
+
+.chart-bar {
+  width: 100%; min-height: 2px; background: var(--rule); border-radius: 1px;
+}
+
+.chart-bar.is-current { background: var(--ink); }
+
+/* Zero-baseline chart: positives grow up, negatives hang down. */
+.chart-split { height: 76px; display: flex; flex-direction: column; }
+.chart-half-up   { flex: 1; display: flex; align-items: flex-end; }
+.chart-half-down { flex: 1; display: flex; align-items: flex-start; }
+.chart-baseline  { height: 1px; background: var(--ink); }
+
+.chart-bar.positive { background: var(--income); }
+.chart-bar.negative { background: var(--expense); }
+
+.chart-label {
+  font-family: var(--font-mono); font-size: 9px; color: var(--ink-soft);
+  text-align: center; margin-top: 4px;
+}
+
+.chart-label.is-current { color: var(--ink); font-weight: 500; }
+
+.leader-line { display: flex; align-items: baseline; gap: 6px; margin-bottom: 11px; }
+.leader-name { font-size: 15px; white-space: nowrap; }
+.leader-dots { flex: 1; border-bottom: 1px dotted var(--rule); transform: translateY(-4px); min-width: 12px; }
+.leader-amount { font-family: var(--font-mono); font-size: 15px; font-weight: 500; white-space: nowrap; }
+
+.icon-btn.direction {
+  font-size: 11px; padding: 9px 8px; white-space: nowrap;
+}
+
+.icon-btn.direction.lending   { color: var(--expense); border-color: var(--expense); }
+.icon-btn.direction.returning { color: var(--income);  border-color: var(--income); }
+.icon-btn.direction:hover { opacity: 0.75; }
+
+.line-row .line-amount { flex: 0 0 96px; }
+
+.slider {
+  width: 100%; margin: 12px 0 8px; accent-color: var(--income);
+}
+
+.sim-readout {
+  font-family: var(--font-mono); font-size: 12px; line-height: 1.6;
+  color: var(--ink); border-left: 2px solid var(--income); padding-left: 10px;
+}
+
+.bar { height: 6px; background: var(--rule); border-radius: 3px; overflow: hidden; }
+.bar-fill { height: 100%; background: var(--income); display: block; }
+
+.leader-meta-text {
+  font-family: var(--font-mono); font-size: 10px; color: var(--ink-soft);
+  margin: -7px 0 13px;
+}
+
+.empty {
+  border: 1px dashed var(--rule); border-radius: var(--radius);
+  color: var(--ink-soft); font-size: 14px; padding: 24px 18px; text-align: center;
+}
+
+.report-area {
+  width: 100%; background: var(--card); border: 1px solid var(--rule);
+  border-radius: var(--radius); color: var(--ink);
+  font-family: var(--font-mono); font-size: 12px; line-height: 1.6;
+  margin-top: 12px; padding: 12px; min-height: 180px; resize: vertical;
+}
+
+.footer {
+  border-top: 1px solid var(--rule); margin-top: 34px; padding-top: 14px;
+  font-family: var(--font-mono); font-size: 11px; color: var(--ink-soft);
+}
+
+/* ---- Lock screen ------------------------------------------------------ */
+.lock-panel { padding: 56px 0 0; }
+
+.lock-title {
+  font-family: var(--font-display);
+  font-size: 30px; font-weight: 700; line-height: 1.1;
+  margin: 6px 0 12px;
+}
+
+.field-block { margin-bottom: 14px; }
+
+.field-caption {
+  display: block;
+  font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.14em;
+  text-transform: uppercase; color: var(--ink-soft); margin-bottom: 6px;
+}
+
+.footer {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+}
+
+.link-btn {
+  background: none; border: none; color: var(--ink-soft); cursor: pointer;
+  font-family: var(--font-mono); font-size: 11px;
+  text-decoration: underline; padding: 4px; flex-shrink: 0;
+}
+
+.hidden { display: none !important; }
+</style>
+</head>
+<body>
+
+<div class="wrap hidden" id="lockScreen">
+  <div class="lock-panel">
+    <div class="eyebrow">Bütçe Planı</div>
+    <h1 class="lock-title">Giriş</h1>
+    <p class="help-text">
+      Veriler ortak tutulur; ikinizin de girdiği rakamlar aynı yerde birleşir.
+    </p>
+    <div class="field-block">
+      <label class="field-caption" for="editorInput">İsminiz</label>
+      <input class="input" id="editorInput" type="text" placeholder="Taylan" autocomplete="nickname">
+    </div>
+    <div class="field-block">
+      <label class="field-caption" for="passwordInput">Ortak parola</label>
+      <input class="input" id="passwordInput" type="password" autocomplete="current-password">
+    </div>
+    <button class="btn" id="signInButton">Gir</button>
+    <div class="note" id="lockNote"></div>
+  </div>
+</div>
+
+<div class="wrap" id="appRoot">
+  <header class="masthead">
+    <div class="eyebrow">Bütçe Planı</div>
+
+    <section class="hero">
+      <div class="hero-label">Güncel birikim</div>
+      <div class="hero-value" id="heroBalance">€0</div>
+      <div class="hero-meta" id="heroMeta"></div>
+
+    </section>
+
+    <div class="month-nav">
+      <button class="month-btn" id="prevMonth">
+        <span class="month-btn-arrow">&#8249;</span><span id="prevMonthLabel">&nbsp;</span>
+      </button>
+      <div class="month-name" id="monthName">&nbsp;</div>
+      <button class="month-btn" id="nextMonth">
+        <span id="nextMonthLabel">&nbsp;</span><span class="month-btn-arrow">&#8250;</span>
+      </button>
+    </div>
+    <button class="today-btn hidden" id="todayButton">Bu aya dön</button>
+  </header>
+
+  <nav class="tabs" role="tablist">
+    <button class="tab" role="tab" data-tab="month" aria-selected="true">Ay</button>
+    <button class="tab" role="tab" data-tab="stats" aria-selected="false">İstatistik</button>
+    <button class="tab" role="tab" data-tab="setup" aria-selected="false">Ayarlar</button>
+  </nav>
+
+  <!-- Month panel -->
+  <section id="panel-month">
+    <details class="month-detail" id="monthDetail">
+      <summary>
+        <span id="wfCaption">&nbsp;</span>
+        <span class="summary-figure" id="summaryFigure">€0</span>
+      </summary>
+      <section class="waterfall" id="waterfall">
+        <div class="wf-step">
+          <div class="wf-label">Devreden</div>
+          <div class="wf-value" id="wfOpening">€0</div>
+        </div>
+        <div class="wf-step">
+          <div class="wf-label">Gelir</div>
+          <div class="wf-value income" id="wfIncome">€0</div>
+        </div>
+        <div class="wf-step">
+          <div class="wf-label">Çıkış</div>
+          <div class="wf-value expense" id="wfExpense">€0</div>
+        </div>
+        <div class="wf-step closing">
+          <div class="wf-label">Kapanış</div>
+          <div class="wf-value" id="wfClosing">€0</div>
+        </div>
+      </section>
+      <div class="net-line" id="netLine"></div>
+    </details>
+
+    <div class="future-note hidden" id="futureBanner">
+      <div class="future-text" id="futureText"></div>
+      <button class="btn btn-secondary" id="futureToggle">Şimdiden birikime dahil et</button>
+    </div>
+
+    <div id="monthForm">
+      <div class="section-title">
+        <span>Sabit gelirler</span><span class="section-sum" id="sumIncomes">€0</span>
+      </div>
+      <div id="incomeRows"></div>
+      <button class="add-btn" data-add="incomes">+ gelir kalemi ekle</button>
+
+      <div class="section-title">
+        <span>Ekstra gelirler</span><span class="section-sum" id="sumExtraIncomes">€0</span>
+      </div>
+      <div id="extraIncomeRows"></div>
+      <button class="add-btn" data-add="extraIncomes">+ ekstra gelir ekle</button>
+
+      <div class="section-title">
+        <span>Sabit giderler</span><span class="section-sum" id="sumFixed">€0</span>
+      </div>
+      <p class="help-text">Her ay tekrarlayan kalemler. Yeni aya geçtiğinizde tutarlarıyla birlikte hazır gelir.</p>
+      <div id="fixedExpenseRows"></div>
+      <button class="add-btn" data-add="fixedExpenses">+ sabit gider ekle</button>
+
+      <div class="section-title">
+        <span>Tahsisler</span><span class="section-sum" id="sumAllocations">€0</span>
+      </div>
+      <p class="help-text">Birikimden ayrılıp başka hesaba giden tutarlar. İstatistik sekmesinde toplamları izlenir.</p>
+      <div id="allocationRows"></div>
+      <button class="add-btn" data-add="allocations">+ tahsis hesabı ekle</button>
+
+      <div class="section-title">
+        <span>Ekstra giderler</span><span class="section-sum" id="sumExtraExpenses">€0</span>
+      </div>
+      <div id="extraExpenseRows"></div>
+      <button class="add-btn" data-add="extraExpenses">+ ekstra gider ekle</button>
+
+      <div class="section-title">
+        <span>Alacak hareketleri</span><span class="section-sum" id="sumLoans">€0</span>
+      </div>
+      <p class="help-text">
+        Verdiğiniz borçlar ve geri dönüşleri. Oktaki yöne dokunarak değiştirin:
+        <strong>verildi</strong> parayı çıkarır, <strong>geri alındı</strong> geri getirir.
+        Kişi bazında açık bakiye İstatistik sekmesinde durur.
+      </p>
+      <div id="loanRows"></div>
+      <button class="add-btn" data-add="loans">+ alacak hareketi ekle</button>
+    </div>
+  </section>
+
+  <!-- Statistics panel -->
+  <section id="panel-stats" class="hidden">
+    <div id="statsContent"></div>
+  </section>
+
+  <!-- Setup panel -->
+  <section id="panel-setup" class="hidden">
+    <div class="section-title"><span>Başlangıç birikimi</span></div>
+    <p class="help-text">Takibe başlamadan önce elinizde olan tutar. İlk ayın devredeni budur.</p>
+    <div class="single-row">
+      <span class="field-label">Başlangıç tutarı</span>
+      <div class="line-amount">
+        <input class="input amount" id="startingBalanceInput" type="text" inputmode="decimal" placeholder="0">
+      </div>
+    </div>
+
+    <div class="section-title"><span>Ay raporu</span></div>
+    <button class="btn btn-secondary" id="reportButton">Bu ayın raporunu çıkar</button>
+    <textarea class="report-area hidden" id="reportArea" readonly></textarea>
+
+    <div class="section-title"><span>Yedekleme</span></div>
+    <p class="help-text">
+      Kayıtlar yalnızca bu tarayıcıda saklanır. Yedek dosyası tüm ayları içerir;
+      cihaz değişirse veya tarayıcı verisi silinirse buradan geri yüklersiniz.
+    </p>
+    <div class="row">
+      <button class="btn btn-secondary" id="exportButton">Yedek al</button>
+      <button class="btn btn-secondary" id="importButton">Geri yükle</button>
+    </div>
+    <input type="file" id="importInput" accept="application/json,.json" class="hidden">
+    <div class="note" id="backupNote"></div>
+
+    <div class="section-title"><span>Ayı sıfırla</span></div>
+    <p class="help-text">Görüntülenen ayın tüm kayıtlarını siler. Diğer aylar etkilenmez.</p>
+    <button class="btn btn-secondary" id="clearMonthButton">Bu ayı sil</button>
+  </section>
+
+  <footer class="footer">
+    <div id="storageState">Bağlanılıyor…</div>
+    <button class="link-btn" id="signOutButton">Çıkış yap</button>
+  </footer>
+</div>
+
+<script>
+"use strict";
+
+(function () {
+
+/* ======================================================================
+   Monthly budget planner with carry-over savings.
+
+   Data model:
+     months["YYYY-MM"] = {
+       incomes:        [{ id, name, amount }],   recurring, seeded forward
+       allocations:    [{ id, name, amount }],   recurring, seeded forward
+       fixedExpenses:  [{ id, name, amount }],   recurring, seeded forward
+       extraIncomes:   [{ id, name, amount }],
+       extraExpenses:  [{ id, name, amount }]
+     }
+
+   A month only affects balances once it has been started, so browsing
+   ahead never invents savings that were never earned.
+   ====================================================================== */
+
+var MONTH_NAMES = [
+  "Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran",
+  "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"
+];
+
+var LIST_FIELDS = ["incomes", "allocations", "fixedExpenses", "extraIncomes", "extraExpenses"];
+var STATS_MONTH_COUNT = 12;
+
+var DEFAULT_INCOMES = ["Taylan", "Özge"];
+var DEFAULT_ALLOCATIONS = ["Kişisel hesap", "Emeklilik hesabı"];
+var DEFAULT_FIXED_EXPENSES = ["Kira", "Faturalar"];
+
+/* ---- Remote sync ------------------------------------------------------
+   Data lives in a Netlify Blob behind a password-protected function, so
+   both partners see the same figures from any device. localStorage is
+   kept only as an offline cache of the last known good state.
+
+   Writes carry the revision the client last saw. If the server has moved
+   on, the write is refused and the fresh record is loaded instead of
+   overwriting the other person's work. */
+var API_PATH = "/api/budget";
+var CACHE_KEY = "budget-plan-cache-v1";
+var SESSION_KEY = "budget-plan-session-v1";
+var SAVE_DELAY_MS = 700;
+var REFRESH_AFTER_MS = 20000;
+
+var session = { password: "", editor: "" };
+
+var sync = {
+  revision: 0,
+  updatedBy: null,
+  updatedAt: null,
+  saveTimer: null,
+  pending: false,
+  busy: false,
+  lastFetchAt: 0,
+  onStatus: null
+};
+
+function readCache() {
+  try {
+    var raw = window.localStorage.getItem(CACHE_KEY);
+    return raw ? JSON.parse(raw) : null;
+  } catch (error) {
+    return null;
+  }
+}
+
+function writeCache(payload) {
+  try {
+    window.localStorage.setItem(CACHE_KEY, JSON.stringify(payload));
+  } catch (error) {
+    return null;
+  }
+  return null;
+}
+
+function readSession() {
+  try {
+    var raw = window.localStorage.getItem(SESSION_KEY);
+    return raw ? JSON.parse(raw) : null;
+  } catch (error) {
+    return null;
+  }
+}
+
+function writeSession(value) {
+  try {
+    window.localStorage.setItem(SESSION_KEY, JSON.stringify(value));
+  } catch (error) {
+    return null;
+  }
+  return null;
+}
+
+function clearSession() {
+  try {
+    window.localStorage.removeItem(SESSION_KEY);
+  } catch (error) {
+    return null;
+  }
+  return null;
+}
+
+function apiRequest(method, body) {
+  var options = {
+    method: method,
+    headers: { "x-budget-key": session.password },
+    cache: "no-store"
+  };
+  if (body) {
+    options.headers["content-type"] = "application/json";
+    options.body = JSON.stringify(body);
+  }
+  return window.fetch(API_PATH, options);
+}
+
+/* Adopt a record coming from the server as the current truth. */
+function adoptRecord(record) {
+  sync.revision = record.revision;
+  sync.updatedBy = record.updatedBy;
+  sync.updatedAt = record.updatedAt;
+  sync.lastFetchAt = Date.now();
+
+  if (record.data && typeof record.data === "object") {
+    state.months = record.data.months && typeof record.data.months === "object"
+      ? migrateMonths(record.data.months) : {};
+    state.startingBalance = typeof record.data.startingBalance === "number"
+      ? record.data.startingBalance : 0;
+  }
+  writeCache(record);
+}
+
+
+/* ---- State ------------------------------------------------------------ */
+var state = {
+  months: {},
+  startingBalance: 0,
+  viewYear: new Date().getFullYear(),
+  viewMonth: new Date().getMonth()
+};
+
+/* ---- Formatting helpers ----------------------------------------------- */
+var moneyFormatter = new Intl.NumberFormat("tr-TR", {
+  style: "currency", currency: "EUR",
+  minimumFractionDigits: 0, maximumFractionDigits: 0
+});
+
+var editFormatter = new Intl.NumberFormat("tr-TR", {
+  minimumFractionDigits: 0, maximumFractionDigits: 2
+});
+
+function formatMoney(value) {
+  return moneyFormatter.format(Math.round(value));
+}
+
+function formatAmountField(value) {
+  return value === 0 ? "" : editFormatter.format(value);
+}
+
+function parseAmount(raw) {
+  var cleaned = String(raw).trim().replace(/\s/g, "").replace(/\./g, "").replace(",", ".");
+  if (cleaned === "") { return 0; }
+  var value = parseFloat(cleaned);
+  return isNaN(value) ? 0 : value;
+}
+
+function monthKey(year, month) {
+  return year + "-" + String(month + 1).padStart(2, "0");
+}
+
+function keyToParts(key) {
+  var pieces = key.split("-");
+  return { year: Number(pieces[0]), month: Number(pieces[1]) - 1 };
+}
+
+function createId() {
+  return "r" + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+}
+
+function sumLines(lines) {
+  return lines.reduce(function (total, line) { return total + line.amount; }, 0);
+}
+
+/* ---- Month data ------------------------------------------------------- */
+/* Records written before fixed expenses were itemised carry a single
+   fixedExpense number. Convert them on read so old backups keep working. */
+function migrateMonth(month) {
+  if (!month || typeof month !== "object") { return month; }
+  if (!Array.isArray(month.fixedExpenses)) {
+    var amount = typeof month.fixedExpense === "number" ? month.fixedExpense : 0;
+    month.fixedExpenses = amount > 0
+      ? [{ id: createId(), name: "Sabit gider", amount: amount }]
+      : [];
+  }
+  delete month.fixedExpense;
+  return month;
+}
+
+function migrateMonths(months) {
+  Object.keys(months).forEach(function (key) { migrateMonth(months[key]); });
+  return months;
+}
+
+function emptyMonth() {
+  return {
+    incomes: DEFAULT_INCOMES.map(function (name) {
+      return { id: createId(), name: name, amount: 0 };
+    }),
+    allocations: DEFAULT_ALLOCATIONS.map(function (name) {
+      return { id: createId(), name: name, amount: 0 };
+    }),
+    fixedExpenses: DEFAULT_FIXED_EXPENSES.map(function (name) {
+      return { id: createId(), name: name, amount: 0 };
+    }),
+    extraIncomes: [],
+    extraExpenses: []
+  };
+}
+
+function startedMonthKeys() {
+  return Object.keys(state.months).sort();
+}
+
+function currentMonthKey() {
+  var today = new Date();
+  return monthKey(today.getFullYear(), today.getMonth());
+}
+
+/* A month counts once the calendar reaches it, or earlier if the user
+   confirms it. This lets next month be filled in ahead of time without
+   its figures inflating the savings balance today. */
+function isCounted(key) {
+  if (!isStarted(key)) { return false; }
+  if (key <= currentMonthKey()) { return true; }
+  return state.months[key].confirmed === true;
+}
+
+function isFutureMonth(key) {
+  return key > currentMonthKey();
+}
+
+function countedMonthKeys() {
+  return startedMonthKeys().filter(isCounted);
+}
+
+/* The most recent started month strictly before the given key. */
+function previousStartedKey(key) {
+  var earlier = startedMonthKeys().filter(function (candidate) { return candidate < key; });
+  return earlier.length > 0 ? earlier[earlier.length - 1] : null;
+}
+
+/* Recurring lines carry forward with their amounts; one-off extras do not. */
+function draftForMonth(key) {
+  var sourceKey = previousStartedKey(key);
+  if (sourceKey === null) { return emptyMonth(); }
+  var source = state.months[sourceKey];
+  return {
+    incomes: source.incomes.map(function (line) {
+      return { id: createId(), name: line.name, amount: line.amount };
+    }),
+    allocations: source.allocations.map(function (line) {
+      return { id: createId(), name: line.name, amount: line.amount };
+    }),
+    fixedExpenses: source.fixedExpenses.map(function (line) {
+      return { id: createId(), name: line.name, amount: line.amount };
+    }),
+    extraIncomes: [],
+    extraExpenses: []
+  };
+}
+
+/* The next month becomes reachable once planning for it makes sense.
+   Without this, browsing ahead produced a row of identical empty months. */
+var NEXT_MONTH_UNLOCK_DAY = 25;
+
+function furthestKey() {
+  var today = new Date();
+  var offset = today.getDate() >= NEXT_MONTH_UNLOCK_DAY ? 1 : 0;
+  var limit = new Date(today.getFullYear(), today.getMonth() + offset, 1);
+  return monthKey(limit.getFullYear(), limit.getMonth());
+}
+
+function viewKey() {
+  return monthKey(state.viewYear, state.viewMonth);
+}
+
+function isStarted(key) {
+  return Object.prototype.hasOwnProperty.call(state.months, key);
+}
+
+/* The month shown on screen: the stored record, or a preview of what
+   starting it would create. */
+function displayedMonth() {
+  var key = viewKey();
+  return isStarted(key) ? state.months[key] : draftForMonth(key);
+}
+
+/* ---- Calculations ----------------------------------------------------- */
+/* Money lent out leaves the account like any expense; a repayment comes
+   back in. Both flow through the monthly net, while the outstanding
+   balance per person is tracked separately in the statistics. */
+function loanFlow(month, direction) {
+  return sumLines((month.loans || []).filter(function (line) {
+    return (line.direction === "in" ? "in" : "out") === direction;
+  }));
+}
+
+function monthTotals(month) {
+  var income = sumLines(month.incomes);
+  var extraIncome = sumLines(month.extraIncomes);
+  var allocations = sumLines(month.allocations);
+  var extraExpense = sumLines(month.extraExpenses);
+  var fixedExpense = sumLines(month.fixedExpenses);
+  var lentOut = loanFlow(month, "out");
+  var cameBack = loanFlow(month, "in");
+  var totalIncome = income + extraIncome + cameBack;
+  var totalExpense = fixedExpense + allocations + extraExpense + lentOut;
+  return {
+    income: income,
+    extraIncome: extraIncome,
+    allocations: allocations,
+    extraExpense: extraExpense,
+    fixedExpense: fixedExpense,
+    lentOut: lentOut,
+    cameBack: cameBack,
+    totalIncome: totalIncome,
+    totalExpense: totalExpense,
+    net: totalIncome - totalExpense
+  };
+}
+
+/* Opening balance is the starting amount plus every started month before
+   this one. Computing it as a sum keeps it correct even with gaps. */
+function openingBalance(key) {
+  return countedMonthKeys().reduce(function (total, candidate) {
+    if (candidate >= key) { return total; }
+    return total + monthTotals(state.months[candidate]).net;
+  }, state.startingBalance);
+}
+
+function closingBalance(key) {
+  var opening = openingBalance(key);
+  if (!isCounted(key)) { return opening; }
+  return opening + monthTotals(state.months[key]).net;
+}
+
+/* Running total paid into each allocation account, all months combined. */
+function allocationTotals() {
+  var totals = {};
+  countedMonthKeys().forEach(function (key) {
+    state.months[key].allocations.forEach(function (line) {
+      totals[line.name] = (totals[line.name] || 0) + line.amount;
+    });
+  });
+  return Object.keys(totals)
+    .map(function (name) { return { name: name, amount: totals[name] }; })
+    .sort(function (a, b) { return b.amount - a.amount; });
+}
+
+/* Queue a save. Rapid edits collapse into one request. */
+function persist() {
+  sync.pending = true;
+  if (sync.onStatus) { sync.onStatus("pending"); }
+  window.clearTimeout(sync.saveTimer);
+  sync.saveTimer = window.setTimeout(flushSave, SAVE_DELAY_MS);
+}
+
+/* ---- Elements --------------------------------------------------------- */
+var elements = {};
+[
+  "monthName", "prevMonth", "nextMonth", "prevMonthLabel", "nextMonthLabel", "todayButton",
+  "wfOpening", "wfIncome", "wfExpense", "wfClosing", "netLine", "wfCaption", "waterfall",
+  "heroBalance", "heroMeta", "summaryFigure",
+  "monthForm", "futureBanner", "futureText", "futureToggle",
+  "incomeRows", "extraIncomeRows", "allocationRows", "extraExpenseRows",
+  "fixedExpenseRows", "loanRows", "sumLoans", "sumIncomes", "sumExtraIncomes", "sumFixed",
+  "sumAllocations", "sumExtraExpenses",
+  "statsContent", "startingBalanceInput",
+  "reportButton", "reportArea", "exportButton", "importButton", "importInput",
+  "backupNote", "clearMonthButton", "storageState",
+  "lockScreen", "appRoot", "lockNote", "editorInput", "passwordInput",
+  "signInButton", "signOutButton"
+].forEach(function (id) {
+  elements[id] = document.getElementById(id);
+});
+
+/* ---- Editing ----------------------------------------------------------
+   Any edit on a month that has not been started commits it first, so the
+   user never loses a value they just typed. */
+function commitMonth() {
+  var key = viewKey();
+  if (!isStarted(key)) {
+    state.months[key] = draftForMonth(key);
+  }
+  return state.months[key];
+}
+
+function updateLine(field, id, property, value) {
+  var month = commitMonth();
+  month[field].forEach(function (line) {
+    if (line.id === id) { line[property] = value; }
+  });
+  persist();
+  renderAll();
+}
+
+function removeLine(field, id) {
+  var month = commitMonth();
+  month[field] = month[field].filter(function (line) { return line.id !== id; });
+  persist();
+  renderAll();
+}
+
+function addLine(field) {
+  var month = commitMonth();
+  var line = { id: createId(), name: "", amount: 0 };
+  if (field === "loans") { line.direction = "out"; }
+  month[field].push(line);
+  persist();
+  renderAll();
+  var container = {
+    loans: elements.loanRows,
+    incomes: elements.incomeRows,
+    fixedExpenses: elements.fixedExpenseRows,
+    allocations: elements.allocationRows,
+    extraIncomes: elements.extraIncomeRows,
+    extraExpenses: elements.extraExpenseRows
+  }[field];
+  var inputs = container.querySelectorAll(".line-name .input");
+  if (inputs.length > 0) { inputs[inputs.length - 1].focus(); }
+}
+
+/* Names used before in this field, newest usage first, for suggestions
+   and for the recurring-item report. */
+function historyFor(field) {
+  var totals = {};
+  countedMonthKeys().forEach(function (key) {
+    var month = state.months[key];
+    if (!Array.isArray(month[field])) { return; }
+    month[field].forEach(function (line) {
+      var name = line.name.trim();
+      if (name === "") { return; }
+      if (!totals[name]) {
+        totals[name] = { name: name, count: 0, total: 0, lastKey: key };
+      }
+      totals[name].count += 1;
+      totals[name].total += line.amount;
+      if (key > totals[name].lastKey) { totals[name].lastKey = key; }
+    });
+  });
+  return Object.keys(totals)
+    .map(function (name) { return totals[name]; })
+    .sort(function (a, b) { return b.total - a.total; });
+}
+
+/* One datalist per field, refreshed whenever the form redraws. */
+function refreshSuggestions(field) {
+  var listId = "suggest-" + field;
+  var datalist = document.getElementById(listId);
+  if (!datalist) {
+    datalist = document.createElement("datalist");
+    datalist.id = listId;
+    document.body.appendChild(datalist);
+  }
+  datalist.innerHTML = "";
+  historyFor(field).forEach(function (entry) {
+    var option = document.createElement("option");
+    option.value = entry.name;
+    option.label = entry.count + " kez · " + formatMoney(entry.total);
+    datalist.appendChild(option);
+  });
+  return listId;
+}
+
+/* ---- Rendering: month form -------------------------------------------- */
+function buildLineRow(field, line, placeholder, editable) {
+  var row = document.createElement("div");
+  row.className = "line-row";
+
+  var nameWrap = document.createElement("div");
+  nameWrap.className = "line-name";
+  var nameInput = document.createElement("input");
+  nameInput.className = "input";
+  nameInput.type = "text";
+  nameInput.value = line.name;
+  nameInput.placeholder = placeholder;
+  nameInput.setAttribute("list", "suggest-" + field);
+  nameInput.addEventListener("change", function () {
+    updateLine(field, line.id, "name", nameInput.value.trim());
+  });
+  nameWrap.appendChild(nameInput);
+
+  var amountWrap = document.createElement("div");
+  amountWrap.className = "line-amount";
+  var amountInput = document.createElement("input");
+  amountInput.className = "input amount";
+  amountInput.type = "text";
+  amountInput.inputMode = "decimal";
+  amountInput.placeholder = "0";
+  amountInput.value = formatAmountField(line.amount);
+  amountInput.addEventListener("change", function () {
+    updateLine(field, line.id, "amount", parseAmount(amountInput.value));
+  });
+  amountWrap.appendChild(amountInput);
+
+  row.appendChild(nameWrap);
+  row.appendChild(amountWrap);
+
+  if (field === "loans") {
+    var directionButton = document.createElement("button");
+    directionButton.className = "icon-btn direction";
+    directionButton.type = "button";
+    var isReturn = line.direction === "in";
+    directionButton.textContent = isReturn ? "↩ geri" : "↪ verildi";
+    directionButton.classList.add(isReturn ? "returning" : "lending");
+    directionButton.title = "Yönü değiştir";
+    directionButton.addEventListener("click", function () {
+      updateLine(field, line.id, "direction", isReturn ? "out" : "in");
+    });
+    row.insertBefore(directionButton, amountWrap);
+  }
+
+  if (editable) {
+    var removeButton = document.createElement("button");
+    removeButton.className = "icon-btn";
+    removeButton.type = "button";
+    removeButton.textContent = "×";
+    removeButton.title = "Satırı sil";
+    removeButton.addEventListener("click", function () { removeLine(field, line.id); });
+    row.appendChild(removeButton);
+  }
+
+  return row;
+}
+
+function renderLineSection(container, field, lines, placeholder) {
+  container.innerHTML = "";
+  lines.forEach(function (line) {
+    container.appendChild(buildLineRow(field, line, placeholder, true));
+  });
+  if (lines.length === 0) {
+    var hint = document.createElement("div");
+    hint.className = "help-text";
+    hint.textContent = "Kayıt yok.";
+    container.appendChild(hint);
+  }
+}
+
+function renderMonthForm() {
+  var month = displayedMonth();
+  var key = viewKey();
+
+  var future = isFutureMonth(key);
+  elements.futureBanner.classList.toggle("hidden", !future);
+  if (future) {
+    var counted = isCounted(key);
+    elements.futureText.textContent = counted
+      ? "Bu ay birikime dahil edildi. Rakamlar güncel birikime yansıyor."
+      : "Bu ay henüz gelmedi, birikime dahil değil. Rakamları şimdiden girebilirsiniz; " +
+        "ay geldiğinde kendiliğinden dahil olur.";
+    elements.futureToggle.textContent = counted
+      ? "Birikimden çıkar"
+      : "Şimdiden birikime dahil et";
+    elements.futureBanner.classList.toggle("is-counted", counted);
+  }
+  ["incomes", "fixedExpenses", "allocations", "extraIncomes", "extraExpenses"]
+    .forEach(refreshSuggestions);
+
+  renderLineSection(elements.incomeRows, "incomes", month.incomes, "Kişi / kaynak");
+  renderLineSection(elements.extraIncomeRows, "extraIncomes", month.extraIncomes, "Açıklama");
+  renderLineSection(elements.fixedExpenseRows, "fixedExpenses", month.fixedExpenses, "Kalem adı");
+  renderLineSection(elements.allocationRows, "allocations", month.allocations, "Hesap adı");
+  renderLineSection(elements.extraExpenseRows, "extraExpenses", month.extraExpenses, "Açıklama");
+  renderLineSection(elements.loanRows, "loans", month.loans || [], "Kime / kimden");
+
+  var totals = monthTotals(month);
+  elements.sumIncomes.textContent = formatMoney(totals.income);
+  elements.sumExtraIncomes.textContent = formatMoney(totals.extraIncome);
+  elements.sumFixed.textContent = formatMoney(totals.fixedExpense);
+  elements.sumAllocations.textContent = formatMoney(totals.allocations);
+  elements.sumExtraExpenses.textContent = formatMoney(totals.extraExpense);
+  elements.sumLoans.textContent = formatMoney(totals.lentOut - totals.cameBack);
+}
+
+/* ---- Rendering: header and waterfall ---------------------------------- */
+function shortMonthLabel(year, month) {
+  var name = MONTH_NAMES[month].slice(0, 3);
+  return year !== state.viewYear ? name + " " + String(year).slice(2) : name;
+}
+
+/* The headline figure answers "where do we stand", so it always reports
+   the latest started month, whichever month is open for editing below. */
+function renderHero() {
+  var latestKey = latestStartedKey();
+  var balance = latestKey === null ? state.startingBalance : closingBalance(latestKey);
+
+  elements.heroBalance.textContent = formatMoney(balance);
+  elements.heroBalance.classList.toggle("is-negative", balance < 0);
+
+  if (latestKey === null) {
+    elements.heroMeta.textContent = "Henüz ay başlatılmadı. Başlangıç tutarı gösteriliyor.";
+  } else {
+    var net = monthTotals(state.months[latestKey]).net;
+    elements.heroMeta.textContent = monthLabelFromKey(latestKey) + " sonu · bu ay " +
+      (net >= 0 ? "+" : "−") + formatMoney(Math.abs(net));
+  }
+
+}
+
+function renderHeader() {
+  var key = viewKey();
+  var month = displayedMonth();
+  var totals = monthTotals(month);
+  var opening = openingBalance(key);
+  var closing = isStarted(key) ? opening + totals.net : opening;
+
+  elements.monthName.textContent = MONTH_NAMES[state.viewMonth] + " " + state.viewYear;
+
+  var previous = new Date(state.viewYear, state.viewMonth - 1, 1);
+  var next = new Date(state.viewYear, state.viewMonth + 1, 1);
+  elements.prevMonthLabel.textContent = shortMonthLabel(previous.getFullYear(), previous.getMonth());
+  elements.nextMonthLabel.textContent = shortMonthLabel(next.getFullYear(), next.getMonth());
+
+  var today = new Date();
+  elements.todayButton.classList.toggle("hidden",
+    state.viewYear === today.getFullYear() && state.viewMonth === today.getMonth());
+
+  var atCeiling = monthKey(next.getFullYear(), next.getMonth()) > furthestKey();
+  elements.nextMonth.disabled = atCeiling;
+  elements.nextMonth.classList.toggle("is-disabled", atCeiling);
+
+  elements.wfCaption.textContent = MONTH_NAMES[state.viewMonth] + " " + state.viewYear + " hesabı";
+  elements.summaryFigure.textContent = formatMoney(closing);
+
+  elements.wfOpening.textContent = formatMoney(opening);
+  elements.wfOpening.classList.toggle("is-negative", opening < 0);
+  elements.wfIncome.textContent = formatMoney(totals.totalIncome);
+  elements.wfExpense.textContent = formatMoney(totals.totalExpense);
+  elements.wfClosing.textContent = formatMoney(closing);
+  elements.wfClosing.classList.toggle("is-negative", closing < 0);
+
+  var direction = totals.net >= 0 ? "up" : "down";
+  var word = totals.net >= 0 ? "birikime eklendi" : "birikimden eksildi";
+  elements.netLine.innerHTML = 'Aylık net: <strong class="' + direction + '">' +
+    formatMoney(Math.abs(totals.net)) + "</strong> " + word;
+}
+
+/* ---- Rendering: statistics -------------------------------------------- */
+function recentMonthSeries() {
+  var series = [];
+  var offset;
+  for (offset = STATS_MONTH_COUNT - 1; offset >= 0; offset = offset - 1) {
+    var date = new Date(state.viewYear, state.viewMonth - offset, 1);
+    var key = monthKey(date.getFullYear(), date.getMonth());
+    series.push({
+      key: key,
+      month: date.getMonth(),
+      started: isCounted(key),
+      net: isCounted(key) ? monthTotals(state.months[key]).net : 0,
+      closing: closingBalance(key),
+      isCurrent: offset === 0
+    });
+  }
+  return series;
+}
+
+function buildBarChart(series, valueOf) {
+  var highest = series.reduce(function (peak, item) {
+    var value = valueOf(item);
+    return value > peak ? value : peak;
+  }, 0);
+
+  var chart = document.createElement("div");
+  chart.className = "chart";
+  var bars = document.createElement("div");
+  bars.className = "chart-bars";
+
+  series.forEach(function (item) {
+    var column = document.createElement("div");
+    column.className = "chart-col";
+
+    var slot = document.createElement("div");
+    slot.className = "chart-slot";
+    var bar = document.createElement("div");
+    bar.className = "chart-bar" + (item.isCurrent ? " is-current" : "");
+    var value = valueOf(item);
+    bar.style.height = highest > 0 ? ((Math.max(value, 0) / highest) * 100).toFixed(1) + "%" : "2px";
+    bar.title = MONTH_NAMES[item.month] + ": " + formatMoney(value);
+    slot.appendChild(bar);
+
+    var label = document.createElement("div");
+    label.className = "chart-label" + (item.isCurrent ? " is-current" : "");
+    label.textContent = MONTH_NAMES[item.month].slice(0, 3);
+
+    column.appendChild(slot);
+    column.appendChild(label);
+    bars.appendChild(column);
+  });
+
+  chart.appendChild(bars);
+  return chart;
+}
+
+function buildNetChart(series) {
+  var largest = series.reduce(function (peak, item) {
+    var value = Math.abs(item.net);
+    return value > peak ? value : peak;
+  }, 0);
+
+  var chart = document.createElement("div");
+  chart.className = "chart";
+  var bars = document.createElement("div");
+  bars.className = "chart-bars";
+
+  series.forEach(function (item) {
+    var column = document.createElement("div");
+    column.className = "chart-col";
+
+    var split = document.createElement("div");
+    split.className = "chart-split";
+
+    var upHalf = document.createElement("div");
+    upHalf.className = "chart-half-up";
+    var baseline = document.createElement("div");
+    baseline.className = "chart-baseline";
+    var downHalf = document.createElement("div");
+    downHalf.className = "chart-half-down";
+
+    var height = largest > 0 ? ((Math.abs(item.net) / largest) * 100).toFixed(1) + "%" : "0";
+    var bar = document.createElement("div");
+    bar.className = "chart-bar " + (item.net >= 0 ? "positive" : "negative");
+    bar.style.height = item.net === 0 ? "2px" : height;
+    bar.title = MONTH_NAMES[item.month] + ": " + formatMoney(item.net);
+
+    if (item.net >= 0) { upHalf.appendChild(bar); } else { downHalf.appendChild(bar); }
+
+    split.appendChild(upHalf);
+    split.appendChild(baseline);
+    split.appendChild(downHalf);
+
+    var label = document.createElement("div");
+    label.className = "chart-label" + (item.isCurrent ? " is-current" : "");
+    label.textContent = MONTH_NAMES[item.month].slice(0, 3);
+
+    column.appendChild(split);
+    column.appendChild(label);
+    bars.appendChild(column);
+  });
+
+  chart.appendChild(bars);
+  return chart;
+}
+
+function buildStatBox(label, value, isNegative) {
+  var box = document.createElement("div");
+  box.className = "stat-box";
+  var labelNode = document.createElement("div");
+  labelNode.className = "stat-label";
+  labelNode.textContent = label;
+  var valueNode = document.createElement("div");
+  valueNode.className = "stat-value" + (isNegative ? " is-negative" : "");
+  valueNode.textContent = value;
+  box.appendChild(labelNode);
+  box.appendChild(valueNode);
+  return box;
+}
+
+function buildSectionTitle(text) {
+  var title = document.createElement("div");
+  title.className = "section-title";
+  var span = document.createElement("span");
+  span.textContent = text;
+  title.appendChild(span);
+  return title;
+}
+
+function monthLabelFromKey(key) {
+  var parts = keyToParts(key);
+  return MONTH_NAMES[parts.month] + " " + parts.year;
+}
+
+/* Every extra item ever entered, grouped by name: how often and how much.
+   This is what turns one-off entries into a habit you can actually see. */
+function appendHistorySection(container, field, title, note) {
+  var entries = historyFor(field).filter(function (entry) { return entry.total > 0; });
+  if (entries.length === 0) { return; }
+
+  container.appendChild(buildSectionTitle(title));
+
+  if (note !== "") {
+    var hint = document.createElement("p");
+    hint.className = "help-text";
+    hint.textContent = note;
+    container.appendChild(hint);
+  }
+
+  entries.forEach(function (entry) {
+    var line = document.createElement("div");
+    line.className = "leader-line";
+    var name = document.createElement("span");
+    name.className = "leader-name";
+    name.textContent = entry.name;
+    var dots = document.createElement("span");
+    dots.className = "leader-dots";
+    var amount = document.createElement("span");
+    amount.className = "leader-amount";
+    amount.textContent = formatMoney(entry.total);
+    line.appendChild(name);
+    line.appendChild(dots);
+    line.appendChild(amount);
+    container.appendChild(line);
+
+    var meta = document.createElement("div");
+    meta.className = "leader-meta-text";
+    meta.textContent = entry.count === 1
+      ? "1 kez · " + monthLabelFromKey(entry.lastKey)
+      : entry.count + " kez · ortalama " + formatMoney(entry.total / entry.count) +
+        " · son " + monthLabelFromKey(entry.lastKey);
+    container.appendChild(meta);
+  });
+}
+
+/* ---- Forecasting ------------------------------------------------------
+   Every projection below extrapolates the recent average and nothing
+   more. It is arithmetic on figures already entered, not a prediction
+   of what will actually happen. */
+var AVERAGE_SAMPLE_MONTHS = 6;
+
+function latestStartedKey() {
+  var keys = countedMonthKeys();
+  return keys.length > 0 ? keys[keys.length - 1] : null;
+}
+
+function averageMonthlyOutgoings(sampleSize) {
+  var keys = countedMonthKeys().slice(-sampleSize);
+  if (keys.length === 0) { return 0; }
+  var total = keys.reduce(function (sum, key) {
+    var totals = monthTotals(state.months[key]);
+    return sum + totals.fixedExpense;
+  }, 0);
+  return total / keys.length;
+}
+
+function savingsRate(month) {
+  var totals = monthTotals(month);
+  if (totals.totalIncome <= 0) { return null; }
+  return (totals.net / totals.totalIncome) * 100;
+}
+
+/* Outstanding balance per person: lent out minus returned. */
+function receivables() {
+  var totals = {};
+  countedMonthKeys().forEach(function (key) {
+    (state.months[key].loans || []).forEach(function (line) {
+      var name = line.name.trim();
+      if (name === "") { return; }
+      if (!totals[name]) {
+        totals[name] = { name: name, lent: 0, returned: 0, lastKey: key };
+      }
+      if (line.direction === "in") {
+        totals[name].returned += line.amount;
+      } else {
+        totals[name].lent += line.amount;
+      }
+      if (key > totals[name].lastKey) { totals[name].lastKey = key; }
+    });
+  });
+  return Object.keys(totals)
+    .map(function (name) {
+      var entry = totals[name];
+      entry.outstanding = entry.lent - entry.returned;
+      return entry;
+    })
+    .sort(function (a, b) { return b.outstanding - a.outstanding; });
+}
+
+/* Savings rate is the figure that survives a pay rise: absolute net
+   grows with income, the share you keep does not. */
+function appendRateSection(container, series) {
+  var rated = series.filter(function (item) {
+    return item.started && savingsRate(state.months[item.key]) !== null;
+  });
+  if (rated.length === 0) { return; }
+
+  container.appendChild(buildSectionTitle("Birikim oranı"));
+
+  var hint = document.createElement("p");
+  hint.className = "help-text";
+  hint.textContent = "Gelirin yüzde kaçı birikime kaldı. Maaş arttığında bile bu oran düşebilir.";
+  container.appendChild(hint);
+
+  var highest = rated.reduce(function (peak, item) {
+    var rate = savingsRate(state.months[item.key]);
+    return rate > peak ? rate : peak;
+  }, 0);
+
+  var chart = document.createElement("div");
+  chart.className = "chart";
+  var bars = document.createElement("div");
+  bars.className = "chart-bars";
+
+  series.forEach(function (item) {
+    var rate = item.started ? savingsRate(state.months[item.key]) : null;
+    var column = document.createElement("div");
+    column.className = "chart-col";
+    var slot = document.createElement("div");
+    slot.className = "chart-slot";
+    var bar = document.createElement("div");
+    bar.className = "chart-bar" + (item.isCurrent ? " is-current" : "");
+    var value = rate === null ? 0 : Math.max(rate, 0);
+    bar.style.height = highest > 0 ? ((value / highest) * 100).toFixed(1) + "%" : "2px";
+    bar.title = MONTH_NAMES[item.month] + ": %" + (rate === null ? "-" : rate.toFixed(0));
+    slot.appendChild(bar);
+    var label = document.createElement("div");
+    label.className = "chart-label" + (item.isCurrent ? " is-current" : "");
+    label.textContent = MONTH_NAMES[item.month].slice(0, 3);
+    column.appendChild(slot);
+    column.appendChild(label);
+    bars.appendChild(column);
+  });
+
+  chart.appendChild(bars);
+  container.appendChild(chart);
+
+  var latest = rated[rated.length - 1];
+  var latestRate = savingsRate(state.months[latest.key]);
+  var averageRate = rated.reduce(function (sum, item) {
+    return sum + savingsRate(state.months[item.key]);
+  }, 0) / rated.length;
+
+  var grid = document.createElement("div");
+  grid.className = "stat-grid";
+  grid.style.marginTop = "12px";
+  grid.appendChild(buildStatBox("Son ay", "%" + latestRate.toFixed(0), latestRate < 0));
+  grid.appendChild(buildStatBox("Ortalama", "%" + averageRate.toFixed(0), averageRate < 0));
+  container.appendChild(grid);
+}
+
+/* How long the current savings would cover fixed costs with no income. */
+function appendRunwaySection(container) {
+  var outgoings = averageMonthlyOutgoings(AVERAGE_SAMPLE_MONTHS);
+  var latestKey = latestStartedKey();
+  if (outgoings <= 0 || latestKey === null) { return; }
+
+  var balance = closingBalance(latestKey);
+  var months = balance / outgoings;
+
+  container.appendChild(buildSectionTitle("Dayanma süresi"));
+  var grid = document.createElement("div");
+  grid.className = "stat-grid";
+  grid.appendChild(buildStatBox("Gelirsiz dayanma",
+    months <= 0 ? "0 ay" : months.toFixed(1) + " ay", months < 3));
+  grid.appendChild(buildStatBox("Aylık sabit gider", formatMoney(outgoings), false));
+  container.appendChild(grid);
+
+  var note = document.createElement("p");
+  note.className = "help-text";
+  note.style.marginTop = "10px";
+  note.textContent = "Mevcut birikim, son " + AVERAGE_SAMPLE_MONTHS +
+    " ayın ortalama sabit giderine bölündü. Tahsisler ve ekstralar hariç.";
+  container.appendChild(note);
+}
+
+function appendReceivablesSection(container) {
+  var entries = receivables().filter(function (item) {
+    return item.lent > 0 || item.returned > 0;
+  });
+  if (entries.length === 0) { return; }
+
+  container.appendChild(buildSectionTitle("Alacaklar"));
+
+  var open = entries.reduce(function (sum, item) {
+    return sum + Math.max(item.outstanding, 0);
+  }, 0);
+
+  var summary = document.createElement("p");
+  summary.className = "help-text";
+  summary.textContent = "Açık toplam " + formatMoney(open) +
+    ". Bu para sizin ama hesabınızda değil; birikime dahil değildir.";
+  container.appendChild(summary);
+
+  entries.forEach(function (item) {
+    var line = document.createElement("div");
+    line.className = "leader-line";
+    var name = document.createElement("span");
+    name.className = "leader-name";
+    name.textContent = item.name;
+    var dots = document.createElement("span");
+    dots.className = "leader-dots";
+    var amount = document.createElement("span");
+    amount.className = "leader-amount";
+    amount.textContent = formatMoney(item.outstanding);
+    line.appendChild(name);
+    line.appendChild(dots);
+    line.appendChild(amount);
+    container.appendChild(line);
+
+    var meta = document.createElement("div");
+    meta.className = "leader-meta-text";
+    meta.textContent = "verilen " + formatMoney(item.lent) + " · dönen " +
+      formatMoney(item.returned) + " · " +
+      (item.outstanding <= 0 ? "kapandı" : "açık") +
+      " · son hareket " + monthLabelFromKey(item.lastKey);
+    container.appendChild(meta);
+  });
+}
+
+function renderStats() {
+  var container = elements.statsContent;
+  container.innerHTML = "";
+
+  var startedKeys = countedMonthKeys();
+  if (startedKeys.length === 0) {
+    container.innerHTML = '<div class="empty">Henüz başlatılmış ay yok. Ay sekmesinden ilk ayı doldurun.</div>';
+    return;
+  }
+
+  var series = recentMonthSeries();
+  var startedSeries = series.filter(function (item) { return item.started; });
+
+  var netSum = startedKeys.reduce(function (total, key) {
+    return total + monthTotals(state.months[key]).net;
+  }, 0);
+  var averageNet = netSum / startedKeys.length;
+  var latestKey = startedKeys[startedKeys.length - 1];
+
+  var grid = document.createElement("div");
+  grid.className = "stat-grid";
+  grid.appendChild(buildStatBox("Güncel birikim", formatMoney(closingBalance(latestKey)),
+    closingBalance(latestKey) < 0));
+  grid.appendChild(buildStatBox("Aylık ortalama net", formatMoney(averageNet), averageNet < 0));
+  container.appendChild(buildSectionTitle("Genel durum"));
+  container.appendChild(grid);
+
+  var monthsCounted = document.createElement("p");
+  monthsCounted.className = "help-text";
+  monthsCounted.style.marginTop = "10px";
+  monthsCounted.textContent = startedKeys.length + " ay üzerinden hesaplandı.";
+  container.appendChild(monthsCounted);
+
+  container.appendChild(buildSectionTitle("Birikim seyri"));
+  container.appendChild(buildBarChart(series, function (item) { return item.closing; }));
+
+  container.appendChild(buildSectionTitle("Aylık net"));
+  container.appendChild(buildNetChart(series));
+
+  var negativeMonths = startedSeries.filter(function (item) { return item.net < 0; }).length;
+  if (startedSeries.length > 0) {
+    var netNote = document.createElement("p");
+    netNote.className = "help-text";
+    netNote.style.marginTop = "10px";
+    netNote.textContent = negativeMonths === 0
+      ? "Son " + startedSeries.length + " ayın hepsinde birikim arttı."
+      : "Son " + startedSeries.length + " ayın " + negativeMonths + " tanesinde birikim azaldı.";
+    container.appendChild(netNote);
+  }
+
+  appendRateSection(container, series);
+  appendRunwaySection(container);
+  appendReceivablesSection(container);
+
+  appendHistorySection(container, "extraExpenses", "Ekstra giderler (tüm aylar)",
+    "Aynı isimle girilen kalemler birleştirildi.");
+  appendHistorySection(container, "extraIncomes", "Ekstra gelirler (tüm aylar)", "");
+
+  var allocations = allocationTotals().filter(function (item) { return item.amount > 0; });
+  if (allocations.length > 0) {
+    container.appendChild(buildSectionTitle("Tahsis hesapları (toplam)"));
+    allocations.forEach(function (item) {
+      var line = document.createElement("div");
+      line.className = "leader-line";
+      var name = document.createElement("span");
+      name.className = "leader-name";
+      name.textContent = item.name;
+      var dots = document.createElement("span");
+      dots.className = "leader-dots";
+      var amount = document.createElement("span");
+      amount.className = "leader-amount";
+      amount.textContent = formatMoney(item.amount);
+      line.appendChild(name);
+      line.appendChild(dots);
+      line.appendChild(amount);
+      container.appendChild(line);
+    });
+  }
+}
+
+function renderAll() {
+  renderHero();
+  renderHeader();
+  renderMonthForm();
+  renderStats();
+}
+
+/* ---- Month report ----------------------------------------------------- */
+function buildMonthReport() {
+  var key = viewKey();
+  var month = displayedMonth();
+  var totals = monthTotals(month);
+  var lines = [];
+
+  lines.push(MONTH_NAMES[state.viewMonth] + " " + state.viewYear + " — Bütçe Planı");
+  lines.push("");
+  lines.push("Devreden birikim : " + formatMoney(openingBalance(key)));
+  lines.push("Toplam gelir     : " + formatMoney(totals.totalIncome));
+  lines.push("Toplam çıkış     : " + formatMoney(totals.totalExpense));
+  lines.push("Aylık net        : " + formatMoney(totals.net));
+  lines.push("Kapanış birikimi : " + formatMoney(closingBalance(key)));
+
+  function appendGroup(title, groupLines) {
+    if (groupLines.length === 0) { return; }
+    lines.push("");
+    lines.push(title);
+    groupLines.forEach(function (line) {
+      lines.push("  " + (line.name || "(isimsiz)") + ": " + formatMoney(line.amount));
+    });
+  }
+
+  appendGroup("Sabit gelirler", month.incomes);
+  appendGroup("Ekstra gelirler", month.extraIncomes);
+  appendGroup("Sabit giderler", month.fixedExpenses);
+  appendGroup("Tahsisler", month.allocations);
+  appendGroup("Ekstra giderler", month.extraExpenses);
+
+  return lines.join("\n");
+}
+
+/* ---- Backup ----------------------------------------------------------- */
+var BACKUP_FORMAT = "kisisel-butce-plani";
+
+function showBackupNote(message, isOk) {
+  elements.backupNote.textContent = message;
+  elements.backupNote.classList.toggle("is-ok", Boolean(isOk));
+}
+
+function exportBackup() {
+  try {
+    var payload = JSON.stringify({
+      format: BACKUP_FORMAT,
+      version: 1,
+      exportedAt: new Date().toISOString(),
+      startingBalance: state.startingBalance,
+      months: state.months
+    }, null, 2);
+    var blob = new Blob([payload], { type: "application/json" });
+    var url = URL.createObjectURL(blob);
+    var link = document.createElement("a");
+    link.href = url;
+    link.download = "butce-plani-yedek-" + monthKey(state.viewYear, state.viewMonth) + ".json";
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    window.setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+    showBackupNote(Object.keys(state.months).length + " ay yedeklendi.", true);
+  } catch (error) {
+    showBackupNote("Yedek dosyası oluşturulamadı.", false);
+  }
+}
+
+function isValidLine(line) {
+  return line !== null && typeof line === "object"
+    && typeof line.name === "string"
+    && typeof line.amount === "number" && isFinite(line.amount);
+}
+
+function sanitiseMonth(raw) {
+  if (raw === null || typeof raw !== "object") { return null; }
+  var clean = { confirmed: raw.confirmed === true };
+  var valid = true;
+  LIST_FIELDS.forEach(function (field) {
+    if (!Array.isArray(raw[field])) { valid = false; return; }
+    clean[field] = raw[field].filter(isValidLine).map(function (line) {
+      return { id: createId(), name: line.name, amount: line.amount };
+    });
+  });
+  return valid ? clean : null;
+}
+
+/* Restore merges by month: months already present are left untouched, so
+   an older backup can never overwrite work done since. */
+function importBackup(file) {
+  var reader = new FileReader();
+
+  reader.onerror = function () { showBackupNote("Dosya okunamadı.", false); };
+
+  reader.onload = function () {
+    var parsed;
+    try {
+      parsed = JSON.parse(reader.result);
+    } catch (error) {
+      showBackupNote("Bu dosya geçerli bir yedek değil.", false);
+      return;
+    }
+    if (!parsed || parsed.months === null || typeof parsed.months !== "object") {
+      showBackupNote("Bu dosya geçerli bir yedek değil.", false);
+      return;
+    }
+
+    var added = 0;
+    var skipped = 0;
+    var invalid = 0;
+
+    Object.keys(parsed.months).forEach(function (key) {
+      if (!/^\d{4}-\d{2}$/.test(key)) { invalid = invalid + 1; return; }
+      if (isStarted(key)) { skipped = skipped + 1; return; }
+      var clean = sanitiseMonth(migrateMonth(parsed.months[key]));
+      if (clean === null) { invalid = invalid + 1; return; }
+      state.months[key] = clean;
+      added = added + 1;
+    });
+
+    if (typeof parsed.startingBalance === "number"
+        && isFinite(parsed.startingBalance)
+        && state.startingBalance === 0) {
+      state.startingBalance = parsed.startingBalance;
+    }
+    syncSettingsFields();
+
+    if (added > 0) { persist(); }
+    renderAll();
+
+    var message = added + " ay geri yüklendi.";
+    if (skipped > 0) { message = message + " " + skipped + " ay zaten mevcuttu."; }
+    if (invalid > 0) { message = message + " " + invalid + " kayıt okunamadı."; }
+    showBackupNote(message, added > 0);
+  };
+
+  reader.readAsText(file);
+}
+
+/* ---- Events ----------------------------------------------------------- */
+/* Any month the user can reach is a month they are meant to work on, so
+   it is created on arrival rather than waiting to be started by hand. */
+function openViewedMonth() {
+  var key = viewKey();
+  if (!isStarted(key)) {
+    state.months[key] = draftForMonth(key);
+    persist();
+  }
+}
+
+function shiftMonth(step) {
+  var date = new Date(state.viewYear, state.viewMonth + step, 1);
+  var key = monthKey(date.getFullYear(), date.getMonth());
+  if (key > furthestKey()) { return; }
+  state.viewYear = date.getFullYear();
+  state.viewMonth = date.getMonth();
+  openViewedMonth();
+  renderAll();
+}
+
+function switchTab(name) {
+  document.querySelectorAll(".tab").forEach(function (tab) {
+    tab.setAttribute("aria-selected", tab.dataset.tab === name ? "true" : "false");
+  });
+  ["month", "stats", "setup"].forEach(function (panel) {
+    document.getElementById("panel-" + panel).classList.toggle("hidden", panel !== name);
+  });
+}
+
+/* Two-step confirmation, used for anything destructive. */
+function wireConfirm(button, defaultLabel, confirmLabel, action) {
+  var confirming = false;
+  var timer = null;
+  button.addEventListener("click", function () {
+    if (!confirming) {
+      confirming = true;
+      button.textContent = confirmLabel;
+      timer = window.setTimeout(function () {
+        confirming = false;
+        button.textContent = defaultLabel;
+      }, 4000);
+      return;
+    }
+    window.clearTimeout(timer);
+    confirming = false;
+    button.textContent = defaultLabel;
+    action();
+  });
+}
+
+elements.futureToggle.addEventListener("click", function () {
+  var month = commitMonth();
+  month.confirmed = !isCounted(viewKey());
+  persist();
+  renderAll();
+});
+
+elements.prevMonth.addEventListener("click", function () { shiftMonth(-1); });
+elements.nextMonth.addEventListener("click", function () { shiftMonth(1); });
+
+elements.todayButton.addEventListener("click", function () {
+  var today = new Date();
+  state.viewYear = today.getFullYear();
+  state.viewMonth = today.getMonth();
+  renderAll();
+});
+
+elements.startingBalanceInput.addEventListener("change", function () {
+  state.startingBalance = parseAmount(elements.startingBalanceInput.value);
+  elements.startingBalanceInput.value = formatAmountField(state.startingBalance);
+  persist();
+  renderAll();
+});
+
+document.querySelectorAll("[data-add]").forEach(function (button) {
+  button.addEventListener("click", function () { addLine(button.dataset.add); });
+});
+
+document.querySelectorAll(".tab").forEach(function (tab) {
+  tab.addEventListener("click", function () { switchTab(tab.dataset.tab); });
+});
+
+elements.reportButton.addEventListener("click", function () {
+  elements.reportArea.value = buildMonthReport();
+  elements.reportArea.classList.remove("hidden");
+  elements.reportArea.focus();
+  elements.reportArea.select();
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(elements.reportArea.value).catch(function () { return null; });
+  }
+});
+
+elements.exportButton.addEventListener("click", exportBackup);
+
+elements.importButton.addEventListener("click", function () {
+  elements.importInput.click();
+});
+
+elements.importInput.addEventListener("change", function () {
+  if (elements.importInput.files.length > 0) {
+    importBackup(elements.importInput.files[0]);
+  }
+  elements.importInput.value = "";
+});
+
+wireConfirm(elements.clearMonthButton, "Bu ayı sil", "Emin misiniz? Tekrar dokunun", function () {
+  delete state.months[viewKey()];
+  persist();
+  renderAll();
+});
+
+/* ---- Saving and refreshing -------------------------------------------- */
+function currentPayload() {
+  return { months: state.months, startingBalance: state.startingBalance };
+}
+
+function flushSave() {
+  if (!sync.pending || sync.busy || session.password === "") { return; }
+  sync.busy = true;
+  if (sync.onStatus) { sync.onStatus("saving"); }
+
+  var attempted = currentPayload();
+
+  apiRequest("PUT", {
+    revision: sync.revision,
+    data: attempted,
+    updatedBy: session.editor
+  }).then(function (response) {
+    if (response.status === 409) {
+      return response.json().then(function (payload) {
+        /* Someone else saved first. Their version wins and ours is
+           dropped rather than merged blindly, so nothing is lost
+           without the user being told. */
+        adoptRecord(payload.current);
+        sync.pending = false;
+        syncSettingsFields();
+        renderAll();
+        if (sync.onStatus) { sync.onStatus("conflict"); }
+      });
+    }
+    if (response.status === 401) {
+      clearSession();
+      session.password = "";
+      if (sync.onStatus) { sync.onStatus("unauthorized"); }
+      return null;
+    }
+    if (!response.ok) {
+      if (sync.onStatus) { sync.onStatus("error"); }
+      return null;
+    }
+    return response.json().then(function (record) {
+      sync.revision = record.revision;
+      sync.updatedBy = record.updatedBy;
+      sync.updatedAt = record.updatedAt;
+      sync.pending = false;
+      writeCache({
+        revision: record.revision, data: attempted,
+        updatedBy: record.updatedBy, updatedAt: record.updatedAt
+      });
+      if (sync.onStatus) { sync.onStatus("saved"); }
+    });
+  }).catch(function () {
+    if (sync.onStatus) { sync.onStatus("offline"); }
+  }).then(function () {
+    sync.busy = false;
+    /* An edit made while the request was in flight still needs saving. */
+    if (sync.pending) {
+      window.clearTimeout(sync.saveTimer);
+      sync.saveTimer = window.setTimeout(flushSave, SAVE_DELAY_MS);
+    }
+  });
+}
+
+function refreshFromServer(force) {
+  if (session.password === "") { return Promise.resolve(false); }
+  if (sync.pending || sync.busy) { return Promise.resolve(false); }
+  if (!force && Date.now() - sync.lastFetchAt < REFRESH_AFTER_MS) {
+    return Promise.resolve(false);
+  }
+
+  return apiRequest("GET", null).then(function (response) {
+    if (response.status === 401) {
+      clearSession();
+      if (sync.onStatus) { sync.onStatus("unauthorized"); }
+      return false;
+    }
+    if (!response.ok) {
+      if (sync.onStatus) { sync.onStatus("error"); }
+      return false;
+    }
+    return response.json().then(function (record) {
+      var changed = record.revision !== sync.revision;
+      adoptRecord(record);
+      if (changed) {
+        syncSettingsFields();
+        renderAll();
+      }
+      if (sync.onStatus) { sync.onStatus("synced"); }
+      return changed;
+    });
+  }).catch(function () {
+    if (sync.onStatus) { sync.onStatus("offline"); }
+    return false;
+  });
+}
+
+/* ---- Sync status ------------------------------------------------------ */
+function formatUpdatedStamp() {
+  if (!sync.updatedAt) { return ""; }
+  var stamp = new Date(sync.updatedAt);
+  var when = stamp.toLocaleString("tr-TR", {
+    day: "numeric", month: "long", hour: "2-digit", minute: "2-digit"
+  });
+  var who = sync.updatedBy ? sync.updatedBy : "bilinmeyen";
+  return "Son güncelleme: " + who + " — " + when;
+}
+
+function setStatus(kind) {
+  var messages = {
+    pending: "Değişiklik bekliyor…",
+    saving: "Kaydediliyor…",
+    saved: "Kaydedildi. " + formatUpdatedStamp(),
+    synced: formatUpdatedStamp() || "Veri yüklendi.",
+    offline: "Bağlantı yok — değişiklikler henüz kaydedilmedi.",
+    error: "Sunucu hatası — değişiklikler kaydedilemedi.",
+    unauthorized: "Oturum düştü. Sayfayı yenileyip parolayı tekrar girin.",
+    conflict: "Aynı anda başka bir değişiklik kaydedilmiş. Güncel veri yüklendi, son girdiğinizi tekrar girin."
+  };
+  var problem = kind === "offline" || kind === "error"
+    || kind === "unauthorized" || kind === "conflict";
+  elements.storageState.textContent = messages[kind] || "";
+  elements.storageState.style.color = problem ? "var(--expense)" : "";
+}
+
+/* ---- Sign in ---------------------------------------------------------- */
+function showLock(message) {
+  elements.lockScreen.classList.remove("hidden");
+  elements.appRoot.classList.add("hidden");
+  elements.lockNote.textContent = message || "";
+}
+
+function hideLock() {
+  elements.lockScreen.classList.add("hidden");
+  elements.appRoot.classList.remove("hidden");
+}
+
+function syncSettingsFields() {
+  elements.startingBalanceInput.value = formatAmountField(state.startingBalance);
+}
+
+/* isResume is true when signing in from a stored session rather than the
+   form. A rejected password always sends the user back to the lock
+   screen, but a network failure on resume must not: the credentials are
+   fine, the connection is not, so the cached figures stay on screen. */
+function attemptSignIn(password, editor, isResume) {
+  session.password = password;
+  session.editor = editor;
+  elements.lockNote.textContent = "Bağlanılıyor…";
+
+  function refuse(message) {
+    session.password = "";
+    clearSession();
+    showLock(message);
+  }
+
+  return apiRequest("GET", null).then(function (response) {
+    if (response.status === 401) {
+      refuse("Parola hatalı.");
+      return;
+    }
+    if (response.status === 500) {
+      refuse("Sunucuda parola tanımlı değil. BUDGET_PASSWORD ayarını kontrol edin.");
+      return;
+    }
+    if (!response.ok) {
+      if (isResume) {
+        hideLock();
+        setStatus("error");
+        return;
+      }
+      session.password = "";
+      showLock("Sunucuya ulaşılamadı.");
+      return;
+    }
+    return response.json().then(function (record) {
+      writeSession({ password: password, editor: editor });
+      adoptRecord(record);
+      syncSettingsFields();
+      openViewedMonth();
+      hideLock();
+      renderAll();
+      setStatus("synced");
+    });
+  }).catch(function () {
+    if (isResume) {
+      /* Offline with a valid saved session: keep working from cache and
+         let the next successful request sync. */
+      hideLock();
+      setStatus("offline");
+      return;
+    }
+    session.password = "";
+    showLock("Sunucuya ulaşılamadı. Bağlantınızı kontrol edin.");
+  });
+}
+
+elements.signInButton.addEventListener("click", function () {
+  var password = elements.passwordInput.value;
+  var editor = elements.editorInput.value.trim();
+  if (password === "") {
+    elements.lockNote.textContent = "Parolayı girin.";
+    return;
+  }
+  if (editor === "") {
+    elements.lockNote.textContent = "İsminizi girin.";
+    return;
+  }
+  attemptSignIn(password, editor);
+});
+
+elements.passwordInput.addEventListener("keydown", function (event) {
+  if (event.key === "Enter") { elements.signInButton.click(); }
+});
+
+elements.signOutButton.addEventListener("click", function () {
+  clearSession();
+  window.location.reload();
+});
+
+/* Pull fresh data when returning to the tab, so a figure entered on the
+   other person's phone shows up without a manual reload. */
+window.addEventListener("focus", function () { refreshFromServer(false); });
+
+document.addEventListener("visibilitychange", function () {
+  if (!document.hidden) { refreshFromServer(false); }
+});
+
+/* Last chance to warn before losing an unsaved edit. */
+window.addEventListener("beforeunload", function (event) {
+  if (sync.pending) {
+    event.preventDefault();
+    event.returnValue = "";
+  }
+});
+
+/* ---- Startup ---------------------------------------------------------- */
+function start() {
+  sync.onStatus = setStatus;
+
+  /* Show the cached figures immediately; the server is the authority but
+     the last known state is better than an empty screen. */
+  var cached = readCache();
+  if (cached && cached.data) {
+    adoptRecord(cached);
+    syncSettingsFields();
+  }
+  renderAll();
+
+  var saved = readSession();
+  if (saved && saved.password) {
+    elements.editorInput.value = saved.editor || "";
+    attemptSignIn(saved.password, saved.editor || "", true);
+  } else {
+    showLock("");
+  }
+}
+
+start();
+
+}());
+</script>
+</body>
+</html>
