@@ -55,7 +55,10 @@ export default async (request) => {
     return json({ error: "unauthorized" }, 401);
   }
 
-  const store = getStore(STORE_NAME);
+  /* Strong consistency is required here. With the default eventual model
+     a read straight after a write can return the previous record, whose
+     older revision then looks like a write conflict to the client. */
+  const store = getStore({ name: STORE_NAME, consistency: "strong" });
 
   if (request.method === "GET") {
     const record = await store.get(RECORD_KEY, { type: "json" });

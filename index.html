@@ -397,6 +397,12 @@ body {
   display: flex; align-items: center; justify-content: space-between; gap: 12px;
 }
 
+.footer-right {
+  display: flex; align-items: center; gap: 10px; flex-shrink: 0;
+}
+
+#versionTag { opacity: 0.6; }
+
 .link-btn {
   background: none; border: none; color: var(--ink-soft); cursor: pointer;
   font-family: var(--font-mono); font-size: 11px;
@@ -575,7 +581,10 @@ body {
 
   <footer class="footer">
     <div id="storageState">Bağlanılıyor…</div>
-    <button class="link-btn" id="signOutButton">Çıkış yap</button>
+    <div class="footer-right">
+      <span id="versionTag"></span>
+      <button class="link-btn" id="signOutButton">Çıkış yap</button>
+    </div>
   </footer>
 </div>
 
@@ -620,6 +629,10 @@ var DEFAULT_FIXED_EXPENSES = ["Kira", "Faturalar"];
    Writes carry the revision the client last saw. If the server has moved
    on, the write is refused and the fresh record is loaded instead of
    overwriting the other person's work. */
+/* Bump on every release. Shown in the footer so the deployed version can
+   be confirmed from the browser without guessing. */
+var APP_VERSION = "v4";
+
 var API_PATH = "/api/budget";
 var CACHE_KEY = "budget-plan-cache-v1";
 var SESSION_KEY = "budget-plan-session-v1";
@@ -631,6 +644,11 @@ var session = { password: "", editor: "" };
 var sync = {
   revision: 0,
   changeCount: 0,
+  /* Months edited since the last successful save. On a real conflict only
+     these are kept from the local copy; everything else defers to the
+     server, so the other person's untouched months are never reverted. */
+  dirtyMonths: {},
+  dirtySettings: false,
   updatedBy: null,
   updatedAt: null,
   saveTimer: null,
@@ -962,7 +980,7 @@ var elements = {};
   "sumAllocations", "sumExtraExpenses",
   "statsContent", "startingBalanceInput",
   "reportButton", "reportArea", "exportButton", "importButton", "importInput",
-  "backupNote", "clearMonthButton", "storageState",
+  "backupNote", "clearMonthButton", "storageState", "versionTag",
   "lockScreen", "appRoot", "lockNote", "editorInput", "passwordInput",
   "signInButton", "signOutButton"
 ].forEach(function (id) {
@@ -977,6 +995,7 @@ function commitMonth() {
   if (!isStarted(key)) {
     state.months[key] = draftForMonth(key);
   }
+  sync.dirtyMonths[key] = true;
   return state.months[key];
 }
 
@@ -1070,6 +1089,8 @@ function buildLineRow(field, line, placeholder, editable) {
   var nameInput = document.createElement("input");
   nameInput.className = "input";
   nameInput.type = "text";
+  nameInput.dataset.lineId = line.id;
+  nameInput.dataset.lineField = "name";
   nameInput.value = line.name;
   nameInput.placeholder = placeholder;
   nameInput.setAttribute("list", "suggest-" + field);
@@ -1083,6 +1104,8 @@ function buildLineRow(field, line, placeholder, editable) {
   var amountInput = document.createElement("input");
   amountInput.className = "input amount";
   amountInput.type = "text";
+  amountInput.dataset.lineId = line.id;
+  amountInput.dataset.lineField = "amount";
   amountInput.inputMode = "decimal";
   amountInput.placeholder = "0";
   amountInput.value = formatAmountField(line.amount);
@@ -1134,7 +1157,36 @@ function renderLineSection(container, field, lines, placeholder) {
   }
 }
 
+/* Belt and braces: if any code path still redraws the rows while a field
+   is focused, put the cursor back where the user left it. */
+function captureFocus() {
+  var active = document.activeElement;
+  if (!active || !active.dataset || !active.dataset.lineId) { return null; }
+  return {
+    id: active.dataset.lineId,
+    field: active.dataset.lineField,
+    start: active.selectionStart,
+    end: active.selectionEnd
+  };
+}
+
+function restoreFocus(snapshot) {
+  if (snapshot === null) { return; }
+  var selector = '[data-line-id="' + snapshot.id + '"][data-line-field="' +
+    snapshot.field + '"]';
+  var input = document.querySelector(selector);
+  if (!input) { return; }
+  input.focus();
+  try {
+    input.setSelectionRange(snapshot.start, snapshot.end);
+  } catch (error) {
+    /* Some input types reject selection ranges; focus alone is enough. */
+    return;
+  }
+}
+
 function renderMonthForm() {
+  var focusSnapshot = captureFocus();
   var month = displayedMonth();
   var key = viewKey();
 
@@ -1162,6 +1214,7 @@ function renderMonthForm() {
   renderLineSection(elements.loanRows, "loans", month.loans || [], "Kime / kimden");
 
   renderSectionTotals();
+  restoreFocus(focusSnapshot);
 }
 
 /* Section headings only: safe to call while an input has focus. */
@@ -1836,6 +1889,7 @@ function openViewedMonth() {
   var key = viewKey();
   if (!isStarted(key)) {
     state.months[key] = draftForMonth(key);
+    sync.dirtyMonths[key] = true;
     persist();
   }
 }
@@ -1899,6 +1953,7 @@ elements.todayButton.addEventListener("click", function () {
 
 elements.startingBalanceInput.addEventListener("change", function () {
   state.startingBalance = parseAmount(elements.startingBalanceInput.value);
+  sync.dirtySettings = true;
   elements.startingBalanceInput.value = formatAmountField(state.startingBalance);
   persist();
   renderAll();
@@ -1963,14 +2018,23 @@ function flushSave() {
   }).then(function (response) {
     if (response.status === 409) {
       return response.json().then(function (payload) {
-        /* Someone else saved first. Their version wins and ours is
-           dropped rather than merged blindly, so nothing is lost
-           without the user being told. */
+        /* Someone else saved first. Take their record as the base, then
+           re-apply only the months this client edited, and try again. */
+        var mine = state.months;
+        var myBalance = state.startingBalance;
+        var editedKeys = Object.keys(sync.dirtyMonths);
+
         adoptRecord(payload.current);
-        sync.pending = false;
+
+        editedKeys.forEach(function (key) {
+          if (mine[key]) { state.months[key] = mine[key]; }
+        });
+        if (sync.dirtySettings) { state.startingBalance = myBalance; }
+
         syncSettingsFields();
         renderAll();
-        if (sync.onStatus) { sync.onStatus("conflict"); }
+        sync.pending = true;
+        if (sync.onStatus) { sync.onStatus("merged"); }
       });
     }
     if (response.status === 401) {
@@ -1987,7 +2051,11 @@ function flushSave() {
       sync.revision = record.revision;
       sync.updatedBy = record.updatedBy;
       sync.updatedAt = record.updatedAt;
-      if (sync.changeCount === sentAtChange) { sync.pending = false; }
+      if (sync.changeCount === sentAtChange) {
+        sync.pending = false;
+        sync.dirtyMonths = {};
+        sync.dirtySettings = false;
+      }
       writeCache({
         revision: record.revision, data: attempted,
         updatedBy: record.updatedBy, updatedAt: record.updatedAt
@@ -2059,7 +2127,7 @@ function setStatus(kind) {
     offline: "Bağlantı yok — değişiklikler henüz kaydedilmedi.",
     error: "Sunucu hatası — değişiklikler kaydedilemedi.",
     unauthorized: "Oturum düştü. Sayfayı yenileyip parolayı tekrar girin.",
-    conflict: "Aynı anda başka bir değişiklik kaydedilmiş. Güncel veri yüklendi, son girdiğinizi tekrar girin."
+    merged: "Başka bir değişiklik vardı, birleştirildi. Kaydediliyor…"
   };
   var problem = kind === "offline" || kind === "error"
     || kind === "unauthorized" || kind === "conflict";
@@ -2180,6 +2248,7 @@ window.addEventListener("beforeunload", function (event) {
 
 /* ---- Startup ---------------------------------------------------------- */
 function start() {
+  elements.versionTag.textContent = APP_VERSION;
   sync.onStatus = setStatus;
 
   /* Show the cached figures immediately; the server is the authority but
