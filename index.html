@@ -630,6 +630,7 @@ var session = { password: "", editor: "" };
 
 var sync = {
   revision: 0,
+  changeCount: 0,
   updatedBy: null,
   updatedAt: null,
   saveTimer: null,
@@ -942,6 +943,7 @@ function allocationTotals() {
 
 /* Queue a save. Rapid edits collapse into one request. */
 function persist() {
+  sync.changeCount = sync.changeCount + 1;
   sync.pending = true;
   if (sync.onStatus) { sync.onStatus("pending"); }
   window.clearTimeout(sync.saveTimer);
@@ -978,13 +980,16 @@ function commitMonth() {
   return state.months[key];
 }
 
+/* Field edits refresh the derived figures only. Rebuilding the rows here
+   would destroy the input the user is moving into and swallow the value
+   they are part-way through typing. */
 function updateLine(field, id, property, value) {
   var month = commitMonth();
   month[field].forEach(function (line) {
     if (line.id === id) { line[property] = value; }
   });
   persist();
-  renderAll();
+  renderDerived();
 }
 
 function removeLine(field, id) {
@@ -1156,7 +1161,12 @@ function renderMonthForm() {
   renderLineSection(elements.extraExpenseRows, "extraExpenses", month.extraExpenses, "Açıklama");
   renderLineSection(elements.loanRows, "loans", month.loans || [], "Kime / kimden");
 
-  var totals = monthTotals(month);
+  renderSectionTotals();
+}
+
+/* Section headings only: safe to call while an input has focus. */
+function renderSectionTotals() {
+  var totals = monthTotals(displayedMonth());
   elements.sumIncomes.textContent = formatMoney(totals.income);
   elements.sumExtraIncomes.textContent = formatMoney(totals.extraIncome);
   elements.sumFixed.textContent = formatMoney(totals.fixedExpense);
@@ -1668,6 +1678,14 @@ function renderStats() {
   }
 }
 
+/* Everything that reflects the numbers, without touching the inputs. */
+function renderDerived() {
+  renderHero();
+  renderHeader();
+  renderSectionTotals();
+  renderStats();
+}
+
 function renderAll() {
   renderHero();
   renderHeader();
@@ -1934,6 +1952,9 @@ function flushSave() {
   if (sync.onStatus) { sync.onStatus("saving"); }
 
   var attempted = currentPayload();
+  /* Anything edited after this point belongs to the next save, not this
+     one, so the pending flag must survive. */
+  var sentAtChange = sync.changeCount;
 
   apiRequest("PUT", {
     revision: sync.revision,
@@ -1966,7 +1987,7 @@ function flushSave() {
       sync.revision = record.revision;
       sync.updatedBy = record.updatedBy;
       sync.updatedAt = record.updatedAt;
-      sync.pending = false;
+      if (sync.changeCount === sentAtChange) { sync.pending = false; }
       writeCache({
         revision: record.revision, data: attempted,
         updatedBy: record.updatedBy, updatedAt: record.updatedAt
